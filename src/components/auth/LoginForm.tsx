@@ -70,6 +70,16 @@ export function LoginForm() {
 
   }, [watchedUsername]);
 
+  const handleCopyPassword = () => {
+    if (debugPassword) {
+      navigator.clipboard.writeText(debugPassword);
+      toast({
+        title: "Copied!",
+        description: "The expected password has been copied to your clipboard.",
+      });
+    }
+  };
+
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
@@ -132,9 +142,13 @@ export function LoginForm() {
             </Button>
             
             {debugPassword && (
-              <div className="mt-4 text-center text-sm text-muted-foreground p-2 border rounded-md bg-muted/50">
+              <div 
+                className="mt-4 text-center text-sm text-muted-foreground p-2 border rounded-md bg-muted/50 cursor-pointer hover:bg-muted/80"
+                onClick={handleCopyPassword}
+              >
                 <p>Expected password for <span className="font-bold text-primary">{watchedUsername}</span>:</p>
                 <p className="font-mono text-lg text-destructive">{debugPassword}</p>
+                <p className="text-xs mt-1">(Click to copy)</p>
               </div>
             )}
 
