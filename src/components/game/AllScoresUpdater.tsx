@@ -11,16 +11,6 @@ import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Plus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 
 export type ScoreUpdateData = {
     playerName: string;
@@ -45,7 +35,6 @@ const formSchema = z.object({
 
 export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }: AllScoresUpdaterProps) {
   const [isLoading, setIsLoading] = useState(false);
-  const [pendingUpdates, setPendingUpdates] = useState<ScoreUpdateData[] | null>(null);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -70,23 +59,16 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
         });
         return;
     }
-    setPendingUpdates(updates);
-  }
 
-  const handleConfirmUpdate = async () => {
-    if (!pendingUpdates) return;
-    
     setIsLoading(true);
-    setPendingUpdates(null);
     
     try {
       let finalUpdates: ScoreUpdateData[] = [];
       
       if (isSpades) {
-        finalUpdates = pendingUpdates;
+        finalUpdates = updates;
       } else {
-        // Basic validation to prevent score overflow for non-Spades games
-        for (const update of pendingUpdates) {
+        for (const update of updates) {
           const player = players.find(p => p.name === update.playerName);
           if (!player) continue;
 
@@ -96,8 +78,6 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
               title: `Invalid points for ${player.name}`,
               description: 'Score cannot exceed the maximum points for this game.',
             });
-            // You might want to halt the update process here or handle it differently
-            // For now, we'll just show the toast and proceed with other valid scores
           }
           finalUpdates.push(update);
         }
@@ -164,30 +144,6 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
           </Form>
         </CardContent>
       </Card>
-
-      <AlertDialog open={!!pendingUpdates} onOpenChange={() => setPendingUpdates(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Score Updates</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to add the following points?
-            </AlertDialogDescription>
-            <div className="text-sm text-muted-foreground">
-                <ul className="mt-2 list-disc list-inside">
-                  {pendingUpdates?.map(u => (
-                    <li key={u.playerName}><strong>{u.playerName}:</strong> {u.points} points</li>
-                  ))}
-                </ul>
-              </div>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmUpdate}>
-              Confirm
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
