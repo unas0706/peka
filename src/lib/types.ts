@@ -12,7 +12,7 @@ export type Player = {
 
 export type Game = {
   id: string;
-  category: string;
+  category: GameCategory;
   maxPoints: number;
   players: Player[];
   createdAt: string;
@@ -28,7 +28,7 @@ export type GameResult = {
 export type StoredData = {
   users: User[];
   games: Game[];
-  results: Record<string, GameResult[]>;
+  results: { category: GameCategory, results: GameResult[] }[];
 };
 
 export type GameCategory = 'Least Count' | 'Sequence' | 'Spades';

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import type { Game, Player } from '@/lib/types';
+import type { Game, GameCategory, Player } from '@/lib/types';
 import { Header } from '@/components/layout/Header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Loader2, Trophy, Crown, ArrowLeft } from 'lucide-react';
@@ -33,7 +33,7 @@ export default function GamePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [winner, setWinner] = useState<Player | null>(null);
 
-  const categoryName = categorySlug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  const categoryName = categorySlug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ') as GameCategory;
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -48,14 +48,16 @@ export default function GamePage() {
         if (foundGame) {
           setGame(foundGame);
           if (foundGame.status === 'finished') {
-            const gameWinner = foundGame.players.sort((a,b) => b.score - a.score)[0];
-            setWinner(gameWinner || null);
+             const sortedPlayers = [...foundGame.players].sort(
+                (a, b) => (foundGame.category === 'Spades' ? b.score - a.score : a.score - b.score)
+              );
+            setWinner(sortedPlayers[0] || null);
           }
         }
         setIsLoading(false);
       });
     }
-  }, [user, gameId]);
+  }, [user, gameId, categoryName]);
 
   const handleScoreUpdate = async (playerName: string, newScore: number) => {
     if (!game) return;
@@ -63,21 +65,34 @@ export default function GamePage() {
     const updatedPlayers = game.players.map(p =>
       p.name === playerName ? { ...p, score: newScore } : p
     );
-    
-    let updatedGame: Game = { ...game, players: updatedPlayers };
 
-    const gameWinner = updatedPlayers.find(p => p.score >= game.maxPoints);
+    const isSpades = game.category === 'Spades';
+    let gameWinner: Player | undefined;
+
+    if (isSpades) {
+        // In Spades, we can only declare a winner if someone has reached the max points
+        const potentialWinners = updatedPlayers.filter(p => p.score >= game.maxPoints);
+        if (potentialWinners.length > 0) {
+            gameWinner = potentialWinners.sort((a,b) => b.score - a.score)[0];
+        }
+    } else {
+        // In other games, the first to cross maxPoints loses, so the winner is the one with the lowest score.
+        const loser = updatedPlayers.find(p => p.score >= game.maxPoints);
+        if (loser) {
+            gameWinner = updatedPlayers.filter(p => p.name !== loser.name).sort((a,b) => a.score - b.score)[0];
+        }
+    }
 
     if (gameWinner) {
-      updatedGame.status = 'finished';
-      setWinner(updatedPlayers.find(p => p.name === playerName) || null);
-      
-      const newResults = updatedGame.players.map(p => ({ playerName: p.name, score: p.score }));
+      const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
+      setWinner(gameWinner);
+      await updateGame(gameId, { status: 'finished', players: updatedPlayers });
+      const newResults = finalGame.players.map(p => ({ playerName: p.name, score: p.score }));
       await addResults(game.category, newResults);
-      await updateGame(gameId, updatedGame);
-      setGame(updatedGame);
+      setGame(finalGame);
     } else {
-      await updateGame(gameId, updatedGame);
+      const updatedGame: Game = { ...game, players: updatedPlayers };
+      await updateGame(gameId, { players: updatedPlayers });
       setGame(updatedGame);
     }
   };
@@ -108,6 +123,7 @@ export default function GamePage() {
   }
 
   const sortedPlayers = [...game.players].sort((a, b) => b.score - a.score);
+  const isSpades = game.category === 'Spades';
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -124,7 +140,7 @@ export default function GamePage() {
             <CardHeader>
               <CardTitle className="font-headline text-3xl">{categoryName} Game</CardTitle>
               <CardDescription>
-                First to reach {game.maxPoints} points wins. Game created on {new Date(game.createdAt).toLocaleDateString()}.
+                {isSpades ? `First to reach ${game.maxPoints} points wins.` : `First to reach ${game.maxPoints} points loses.`} Game created on {new Date(game.createdAt).toLocaleDateString()}.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -156,6 +172,7 @@ export default function GamePage() {
                     player={player}
                     maxPoints={game.maxPoints}
                     onScoreUpdate={handleScoreUpdate}
+                    isSpades={isSpades}
                     />
                 ))}
                 </CardContent>

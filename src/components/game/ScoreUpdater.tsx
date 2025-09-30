@@ -16,13 +16,14 @@ interface ScoreUpdaterProps {
   player: Player;
   maxPoints: number;
   onScoreUpdate: (playerName: string, newScore: number) => void;
+  isSpades: boolean;
 }
 
 const formSchema = z.object({
   points: z.coerce.number().int('Points must be a whole number.'),
 });
 
-export function ScoreUpdater({ player, maxPoints, onScoreUpdate }: ScoreUpdaterProps) {
+export function ScoreUpdater({ player, maxPoints, onScoreUpdate, isSpades }: ScoreUpdaterProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -37,26 +38,33 @@ export function ScoreUpdater({ player, maxPoints, onScoreUpdate }: ScoreUpdaterP
     if (values.points === 0) return;
     setIsLoading(true);
     try {
-      const result = await preventDataInconsistenciesAction({
-        playerName: player.name,
-        previousScore: player.score,
-        newPoints: values.points,
-        maxPoints: maxPoints,
-      });
-
-      if (!result.isValid && result.reason) {
-        toast({
-          variant: 'destructive',
-          title: `Invalid points for ${player.name}`,
-          description: result.reason,
+      // For non-spades games, the AI validation is useful.
+      // For spades, we just add points.
+      let correctedPoints = values.points;
+      if (!isSpades) {
+        const result = await preventDataInconsistenciesAction({
+            playerName: player.name,
+            previousScore: player.score,
+            newPoints: values.points,
+            maxPoints: maxPoints,
         });
-      }
 
-      onScoreUpdate(player.name, player.score + result.correctedPoints);
+        if (!result.isValid && result.reason) {
+            toast({
+            variant: 'destructive',
+            title: `Invalid points for ${player.name}`,
+            description: result.reason,
+            });
+        }
+        correctedPoints = result.correctedPoints;
+      }
+      
+      const newScore = player.score + correctedPoints;
+      onScoreUpdate(player.name, newScore);
       
       toast({
         title: `Score Updated for ${player.name}`,
-        description: `+${result.correctedPoints} points. New score: ${player.score + result.correctedPoints}`,
+        description: `${correctedPoints > 0 ? '+' : ''}${correctedPoints} points. New score: ${newScore}`,
       })
       
       form.reset({ points: 0 });

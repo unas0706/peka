@@ -65,10 +65,9 @@ export async function createGame(game: Game): Promise<void> {
   await games.insertOne(game);
 }
 
-export async function updateGame(gameId: string, updatedGame: Game): Promise<void> {
+export async function updateGame(gameId: string, updatedGame: Partial<Game>): Promise<void> {
     const games = await getCollection('games');
-    const { _id, ...gameToUpdate } = updatedGame as any;
-    await games.updateOne({ id: gameId }, { $set: gameToUpdate });
+    await games.updateOne({ id: gameId }, { $set: updatedGame });
 }
 
 
