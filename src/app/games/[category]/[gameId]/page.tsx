@@ -59,7 +59,7 @@ export default function GamePage() {
         setIsLoading(false);
       });
     }
-  }, [user, gameId, categoryName]);
+  }, [user, gameId]);
 
   const handleScoreUpdate = async (updates: ScoreUpdateData[]) => {
     if (!game) return;
@@ -77,33 +77,38 @@ export default function GamePage() {
     const newGameData: Partial<Game> = { players: updatedPlayers };
     const isSpades = game.category === 'Spades';
     let gameWinner: Player | null = null;
-    const playersAtOrOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
-
-    if (playersAtOrOverMax.length > 0) {
-        if (isSpades) {
-            // In Spades, game ends when AT LEAST one player reaches max points. Highest score wins.
+    
+    // Determine if game is over
+    if (!isSpades) {
+        // Non-Spades games: check for players over the limit
+        const playersOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
+        if (updatedPlayers.length - playersOverMax.length === 1 && updatedPlayers.length > 1) {
+            // If exactly one player remains under the limit, they are the winner.
+            gameWinner = updatedPlayers.find(p => p.score < game.maxPoints)!;
+        } else if (updatedPlayers.length > 1 && updatedPlayers.length === playersOverMax.length) {
+            // If all players go over in the same round, the one with the lowest score among them wins.
+            gameWinner = playersOverMax.sort((a,b) => a.score - b.score)[0];
+        }
+    } else {
+        // Spades: Game ends when at least one player meets or exceeds the max score.
+        const playersAtOrOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
+        if (playersAtOrOverMax.length > 0) {
+            // Highest score wins.
             gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
-        } else {
-            // In other games, any player who crosses the score limit is a potential loser.
-            const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
-            // If only one player is left under the score limit (and there are more than 1 players total), they win.
-            if (nonLosers.length === 1 && updatedPlayers.length > 1) {
-                gameWinner = nonLosers[0];
-            } else if (nonLosers.length === 0) {
-                // If all players cross the limit in the same round, the one with the lowest score among them wins.
-                gameWinner = [...playersAtOrOverMax].sort((a, b) => a.score - b.score)[0];
-            }
         }
     }
+
 
     try {
         if (gameWinner) {
             newGameData.status = 'finished';
             setWinner(gameWinner);
-            await updateGame(gameId, newGameData);
-            await addResults(game.category, newGameData.players!.map(p => ({ playerName: p.name, score: p.score })));
             
-            setGame(prevGame => prevGame ? { ...prevGame, ...newGameData } as Game : null);
+            // Final update before finishing
+            await updateGame(gameId, newGameData);
+            await addResults(game.category, updatedPlayers.map(p => ({ playerName: p.name, score: p.score })));
+
+            setGame(prevGame => prevGame ? { ...prevGame, ...newGameData, status: 'finished' } as Game : null);
 
             toast({
                 title: "Game Over!",
@@ -111,7 +116,7 @@ export default function GamePage() {
             });
         } else {
             await updateGame(gameId, newGameData);
-            setGame(prevGame => prevGame ? { ...prevGame, ...newGameData } as Game : null);
+            setGame(prevGame => prevGame ? { ...prevGame, players: updatedPlayers } as Game : null);
             toast({
                 title: `Scores Updated!`,
                 description: `Added a total of ${totalPointsAdded} points across ${updates.length} player(s).`,

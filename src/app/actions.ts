@@ -10,7 +10,6 @@ import {
 } from '@/ai/flows/prevent-data-inconsistencies';
 import { connectToDatabase } from '@/lib/db';
 import { Game, GameResult, StoredData, User } from '@/lib/types';
-import { WithId } from 'mongodb';
 
 export async function generateLeaderboardAction(
   input: GenerateLeaderboardInput
@@ -39,7 +38,7 @@ export async function findUser(username: string): Promise<User | null> {
   );
   if (!user) return null;
   // Convert _id to string and remove passwordHash for security
-  const { _id, passwordHash, ...userWithoutId } = user;
+  const { _id, ...userWithoutId } = user;
   return { username: user.username, passwordHash: user.passwordHash };
 }
 
