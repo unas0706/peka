@@ -44,6 +44,10 @@ export function LoginForm() {
     setIsLoading(true);
     const success = await login(values.username, values.password);
     if (success) {
+      toast({
+        title: 'Login Successful',
+        description: `Welcome back, ${values.username}!`,
+      });
       router.push('/dashboard');
     } else {
       toast({

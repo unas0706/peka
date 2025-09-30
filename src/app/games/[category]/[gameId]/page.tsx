@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { addResults, getGame, updateGame } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
 
 export default function GamePage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -28,6 +29,7 @@ export default function GamePage() {
   const params = useParams();
   const categorySlug = params.category as string;
   const gameId = params.gameId as string;
+  const { toast } = useToast();
 
   const [game, setGame] = useState<Game | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -62,49 +64,68 @@ export default function GamePage() {
   const handleScoreUpdate = async (updates: ScoreUpdateData[]) => {
     if (!game) return;
 
+    let totalPointsAdded = 0;
     const updatedPlayers = game.players.map(player => {
       const updateTotal = updates.find(u => u.playerName === player.name);
-      return updateTotal ? { ...player, score: player.score + updateTotal.points } : player;
+      if (updateTotal) {
+        totalPointsAdded += updateTotal.points;
+        return { ...player, score: player.score + updateTotal.points };
+      }
+      return player;
     });
 
     const isSpades = game.category === 'Spades';
     let gameWinner: Player | undefined;
-    const playersReachedMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
 
-    if (playersReachedMax.length > 0) {
-        if (isSpades) {
-            // In Spades, if at least one player reaches max points, the game ends.
-            // The winner is the player with the highest score overall.
-            gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
-        } else {
-            // In other games, any player reaching max points is a loser.
-            const losers = playersReachedMax;
-            const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
+    const playersAtOrOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
 
-            if (nonLosers.length === 1 && updatedPlayers.length > 1) {
-                // If only one player is left, they are the winner.
-                gameWinner = nonLosers[0];
-            } else if (nonLosers.length === 0) {
-                // If all players reached the max score in the same round, the one with the lowest score wins.
-                gameWinner = [...losers].sort((a, b) => a.score - b.score)[0];
-            } else {
-                 // The game continues, but we might have multiple losers. The lowest score among non-losers is the current leader.
-                 // This case does not declare a winner yet.
-            }
+    if (playersAtOrOverMax.length > 0) {
+      if (isSpades) {
+        // Game ends when any player reaches max points. Highest score wins.
+        gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
+      } else {
+        // For other games, players who reach max points lose.
+        const potentialLosers = playersAtOrOverMax;
+        const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
+
+        if (updatedPlayers.length - potentialLosers.length === 1 && updatedPlayers.length > 1) {
+          // If only one player is left under the max score, they win.
+          gameWinner = nonLosers[0];
+        } else if (nonLosers.length === 0) {
+          // If all players reach max score in the same round, the one with the lowest score among them wins.
+          gameWinner = [...potentialLosers].sort((a, b) => a.score - b.score)[0];
         }
+        // If more than one player is under max, game continues.
+      }
     }
-
-    if (gameWinner) {
-        const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
-        setWinner(gameWinner);
-        await updateGame(gameId, { status: 'finished', players: updatedPlayers });
-        const newResults = finalGame.players.map(p => ({ playerName: p.name, score: p.score }));
-        await addResults(game.category, newResults);
-        setGame(finalGame);
-    } else {
-        const updatedGame: Game = { ...game, players: updatedPlayers };
-        await updateGame(gameId, { players: updatedPlayers });
-        setGame(updatedGame);
+    
+    try {
+      if (gameWinner) {
+          const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
+          setWinner(gameWinner);
+          await updateGame(gameId, { status: 'finished', players: updatedPlayers });
+          const newResults = finalGame.players.map(p => ({ playerName: p.name, score: p.score }));
+          await addResults(game.category, newResults);
+          setGame(finalGame);
+          toast({
+            title: "Game Over!",
+            description: `${gameWinner.name} has won the game!`,
+          });
+      } else {
+          const updatedGame: Game = { ...game, players: updatedPlayers };
+          await updateGame(gameId, { players: updatedPlayers });
+          setGame(updatedGame);
+          toast({
+            title: `Scores Updated!`,
+            description: `Added a total of ${totalPointsAdded} points across ${updates.length} player(s).`,
+          });
+      }
+    } catch (error) {
+       toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not update scores.',
+      });
     }
   };
 
@@ -180,7 +201,7 @@ export default function GamePage() {
           )}
         </div>
       </main>
-      <AlertDialog open={!!winner}>
+      <AlertDialog open={!!winner && game.status === 'finished'}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-center font-headline text-3xl">

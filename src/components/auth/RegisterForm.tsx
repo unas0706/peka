@@ -45,6 +45,10 @@ export function RegisterForm() {
     setIsLoading(true);
     const success = await register(values.username, values.password);
     if (success) {
+      toast({
+        title: 'Registration Successful',
+        description: `Welcome, ${values.username}!`,
+      });
       router.push('/dashboard');
     } else {
       toast({

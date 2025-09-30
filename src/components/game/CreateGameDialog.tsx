@@ -81,7 +81,10 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
         description: `Your new ${category} game is ready.`,
       });
       setOpen(false);
-      form.reset();
+      form.reset({
+        maxPoints: 100,
+        players: [{ name: user?.username ?? '' }, { name: '' }],
+      });
       router.push(`/games/${category.toLowerCase().replace(/\s+/g, '-')}/${gameId}`);
     } catch (error) {
       toast({
@@ -95,7 +98,15 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(isOpen) => {
+        setOpen(isOpen);
+        if (!isOpen) {
+            form.reset({
+                maxPoints: 100,
+                players: [{ name: user?.username ?? '' }, { name: '' }],
+            });
+        }
+    }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
@@ -130,9 +141,9 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
                       <FormItem>
                         <div className="flex items-center gap-2">
                           <FormControl>
-                            <Input placeholder={`Player ${index + 1}`} {...field} />
+                            <Input placeholder={`Player ${index + 1}`} {...field} disabled={index === 0 && !!user}/>
                           </FormControl>
-                          {fields.length > 2 && (
+                          {fields.length > 2 && index > 0 && (
                             <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>

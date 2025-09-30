@@ -21,7 +21,7 @@ export type ScoreUpdateData = {
 interface AllScoresUpdaterProps {
   players: Player[];
   maxPoints: number;
-  onScoreUpdate: (updates: ScoreUpdateData[]) => void;
+  onScoreUpdate: (updates: ScoreUpdateData[]) => Promise<void>;
   isSpades: boolean;
 }
 
@@ -65,11 +65,9 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
     
     try {
       let finalUpdates: ScoreUpdateData[] = [];
-      let totalPointsAdded = 0;
       
       if (isSpades) {
         finalUpdates = updates;
-        totalPointsAdded = updates.reduce((sum, u) => sum + u.points, 0);
       } else {
         for (const update of updates) {
           const player = players.find(p => p.name === update.playerName);
@@ -90,16 +88,11 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
             });
           }
           finalUpdates.push({ playerName: player.name, points: result.correctedPoints });
-          totalPointsAdded += result.correctedPoints;
         }
       }
 
       if (finalUpdates.length > 0) {
-        onScoreUpdate(finalUpdates);
-        toast({
-          title: `Scores Updated!`,
-          description: `Added a total of ${totalPointsAdded} points across ${finalUpdates.length} player(s).`,
-        });
+        await onScoreUpdate(finalUpdates);
         form.reset({
             scores: players.map(p => ({ playerName: p.name, points: 0 })),
         });
