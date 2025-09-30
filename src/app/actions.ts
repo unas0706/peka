@@ -18,10 +18,8 @@ const getCollection = async (name: keyof StoredData) => {
 
 export async function findUser(username: string): Promise<User | null> {
   const users = await getCollection('users');
-  // Use a case-insensitive query and ensure projection excludes the _id
-  const user = await users.findOne(
-    { username: { $regex: new RegExp(`^${username}$`, 'i') } },
-  );
+  // Use a case-sensitive query by default (MongoDB is case-sensitive by default)
+  const user = await users.findOne({ username });
   if (!user) return null;
   // Convert _id to string and remove passwordHash for security
   const { _id, ...userWithoutId } = user;
