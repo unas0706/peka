@@ -30,21 +30,20 @@ export function Leaderboard({ category }: LeaderboardProps) {
         const results: GameResult[] = await getResults(category);
         
         if (results.length > 0) {
-          // Aggregate wins
-          const playerWins: { [key: string]: number } = {};
-          results.forEach(r => {
-            if (!playerWins[r.winnerName]) {
-              playerWins[r.winnerName] = 0;
+          // Aggregate wins using a Map for safer key handling
+          const playerWins = new Map<string, number>();
+          results.forEach(result => {
+            if (result.winnerName) {
+              playerWins.set(result.winnerName, (playerWins.get(result.winnerName) || 0) + 1);
             }
-            playerWins[r.winnerName]++;
           });
           
-          const aggregatedResults = Object.entries(playerWins).map(([playerName, wins]) => ({
+          const aggregatedResults = Array.from(playerWins.entries()).map(([playerName, wins]) => ({
             playerName,
             wins
           }));
 
-          // Sort players by wins
+          // Sort players by wins in descending order
           const sortedPlayers = aggregatedResults.sort((a, b) => b.wins - a.wins);
 
           // Take top 3
