@@ -53,9 +53,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!foundUser) {
       return { success: false, message: 'User not found.' };
     }
-    if (foundUser.passwordHash !== pseudoHash(password)) {
+
+    const enteredPasswordHash = pseudoHash(password);
+    const actualPasswordHash = foundUser.passwordHash;
+
+    if (enteredPasswordHash !== actualPasswordHash) {
+      alert(
+`[DEBUG] Password Mismatch!
+- Entered: '${password}' (Hashed: '${enteredPasswordHash}')
+- Expected Hash: '${actualPasswordHash}'`
+      );
       return { success: false, message: 'Invalid password.' };
     }
+
     setUser(foundUser);
     sessionStorage.setItem('peka-user', foundUser.username);
     return { success: true, message: 'Login successful.' };
