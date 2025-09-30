@@ -10,6 +10,7 @@ import {
 } from '@/ai/flows/prevent-data-inconsistencies';
 import { connectToDatabase } from '@/lib/db';
 import { Game, GameResult, StoredData, User } from '@/lib/types';
+import { WithId } from 'mongodb';
 
 export async function generateLeaderboardAction(
   input: GenerateLeaderboardInput
@@ -32,10 +33,12 @@ const getCollection = async (name: keyof StoredData) => {
 
 export async function findUser(username: string): Promise<User | null> {
   const users = await getCollection('users');
-  const user = await users.findOne({ username });
-  if (!user) return null;
-  const { _id, ...userWithoutId } = user;
-  return userWithoutId as User;
+  // Use a case-insensitive query and ensure projection excludes the _id
+  const user = await users.findOne(
+    { username: { $regex: new RegExp(`^${username}$`, 'i') } },
+    { projection: { _id: 0 } }
+  );
+  return user as User | null;
 }
 
 export async function createUser(user: User): Promise<void> {
@@ -45,19 +48,14 @@ export async function createUser(user: User): Promise<void> {
 
 export async function getGames(category: string): Promise<Game[]> {
   const games = await getCollection('games');
-  const gameList = await games.find({ category, status: 'ongoing' }).toArray();
-  return gameList.map(g => {
-    const { _id, ...game } = g;
-    return game as Game;
-  });
+  const gameList = await games.find({ category, status: 'ongoing' }).project({_id: 0}).toArray();
+  return gameList as Game[];
 }
 
 export async function getGame(gameId: string): Promise<Game | null> {
     const games = await getCollection('games');
-    const game = await games.findOne({ id: gameId });
-    if (!game) return null;
-    const { _id, ...gameWithoutId } = game;
-    return gameWithoutId as Game;
+    const game = await games.findOne({ id: gameId }, { projection: { _id: 0 } });
+    return game as Game | null;
 }
 
 export async function createGame(game: Game): Promise<void> {

@@ -25,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const checkUser = useCallback(async () => {
+    setIsLoading(true);
     try {
         const loggedInUser = sessionStorage.getItem('peka-user');
         if (loggedInUser) {
@@ -67,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = () => {
     setUser(null);
     sessionStorage.removeItem('peka-user');
+    // We don't need to redirect here, the header logout button does it.
   };
 
   const value = { user, isLoading, login, register, logout };
