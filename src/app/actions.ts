@@ -3,6 +3,13 @@
 import { connectToDatabase } from '@/lib/db';
 import { Game, GameResult, StoredData, User } from '@/lib/types';
 
+// In a real app, this would be a proper async hashing function.
+// For this MVP, we simulate it with a simple transform.
+const pseudoHash = (password: string) => {
+  return password.split('').reverse().join('') + '-hashed';
+};
+
+
 // Database actions
 const getCollection = async (name: keyof StoredData) => {
   const db = await connectToDatabase();
@@ -24,6 +31,19 @@ export async function findUser(username: string): Promise<User | null> {
 export async function createUser(user: User): Promise<void> {
   const users = await getCollection('users');
   await users.insertOne(user);
+}
+
+export async function ensureUsersExist(usernames: string[]): Promise<void> {
+  for (const username of usernames) {
+    const existingUser = await findUser(username);
+    if (!existingUser) {
+      // Create a guest user with a default/unusable password
+      await createUser({
+        username,
+        passwordHash: pseudoHash(`guest-password-for-${username}`),
+      });
+    }
+  }
 }
 
 export async function getGames(category: string): Promise<Game[]> {

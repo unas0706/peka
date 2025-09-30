@@ -22,7 +22,7 @@ import type { Game, GameCategory } from '@/lib/types';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { createGame } from '@/app/actions';
+import { createGame, ensureUsersExist } from '@/app/actions';
 
 interface CreateGameDialogProps {
   children: React.ReactNode;
@@ -63,18 +63,21 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
     setIsLoading(true);
     
     const gameId = 'game-' + Math.random().toString(36).substr(2, 9);
+    const playerNames = values.players.map(p => p.name);
 
     const newGame: Game = {
       id: gameId,
       category,
       maxPoints: values.maxPoints,
-      players: values.players.map(p => ({ ...p, score: 0, status: 'active' })),
+      players: playerNames.map(name => ({ name, score: 0, status: 'active' })),
       createdAt: new Date().toISOString(),
       status: 'ongoing',
     };
     
     try {
+      await ensureUsersExist(playerNames);
       await createGame(newGame);
+
       onGameCreated(newGame);
       toast({
         title: 'Game Created!',
