@@ -3,12 +3,20 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { GameCategory, GameResult } from '@/lib/types';
-import { generateLeaderboardAction, getResults } from '@/app/actions';
+import { getResults } from '@/app/actions';
 import { Loader2, Trophy } from 'lucide-react';
 import { MarkdownTable } from './MarkdownTable';
 
 interface LeaderboardProps {
   category: GameCategory;
+}
+
+// Helper function to generate markdown table
+const toMarkdownTable = (headers: string[], data: (string | number)[][]): string => {
+  const headerRow = `| ${headers.join(' | ')} |`;
+  const separator = `| ${headers.map(() => '---').join(' | ')} |`;
+  const body = data.map(row => `| ${row.join(' | ')} |`).join('\n');
+  return [headerRow, separator, body].join('\n');
 }
 
 export function Leaderboard({ category }: LeaderboardProps) {
@@ -22,11 +30,36 @@ export function Leaderboard({ category }: LeaderboardProps) {
         const results: GameResult[] = await getResults(category);
         
         if (results.length > 0) {
-          const generatedLeaderboard = await generateLeaderboardAction({
-            category,
-            gameResults: results,
+          // Aggregate scores
+          const playerScores: { [key: string]: number[] } = {};
+          results.forEach(r => {
+            if (!playerScores[r.playerName]) {
+              playerScores[r.playerName] = [];
+            }
+            playerScores[r.playerName].push(r.score);
           });
-          setLeaderboard(generatedLeaderboard);
+          
+          const aggregatedResults = Object.entries(playerScores).map(([playerName, scores]) => ({
+            playerName,
+            // For this simple leaderboard, we'll just average the scores.
+            // A real app might have more complex logic.
+            score: scores.reduce((a, b) => a + b, 0) / scores.length
+          }));
+
+          // Sort players
+          const isSpades = category === 'Spades';
+          const sortedPlayers = aggregatedResults.sort((a, b) => {
+            return isSpades ? b.score - a.score : a.score - b.score;
+          });
+
+          // Take top 3
+          const top3 = sortedPlayers.slice(0, 3);
+          
+          // Format into markdown table
+          const tableData = top3.map((player, index) => [index + 1, player.playerName, Math.round(player.score)]);
+          const markdown = toMarkdownTable(['Rank', 'Player', 'Score'], tableData);
+          
+          setLeaderboard(markdown);
         } else {
           setLeaderboard(null);
         }

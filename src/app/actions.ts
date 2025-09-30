@@ -1,28 +1,7 @@
 'use server';
 
-import {
-  generateLeaderboard,
-  GenerateLeaderboardInput,
-} from '@/ai/flows/generate-leaderboard';
-import {
-  preventDataInconsistencies,
-  PreventDataInconsistenciesInput,
-} from '@/ai/flows/prevent-data-inconsistencies';
 import { connectToDatabase } from '@/lib/db';
 import { Game, GameResult, StoredData, User } from '@/lib/types';
-
-export async function generateLeaderboardAction(
-  input: GenerateLeaderboardInput
-) {
-  return await generateLeaderboard(input);
-}
-
-export async function preventDataInconsistenciesAction(
-  input: PreventDataInconsistenciesInput
-) {
-  return await preventDataInconsistencies(input);
-}
-
 
 // Database actions
 const getCollection = async (name: keyof StoredData) => {
