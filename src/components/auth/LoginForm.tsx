@@ -17,17 +17,25 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { findUser } from '@/app/actions';
 
 const formSchema = z.object({
   username: z.string().min(3, 'Username must be at least 3 characters.'),
   password: z.string().min(6, 'Password must be at least 6 characters.'),
 });
 
+// This is the reverse of the pseudoHash function for debugging
+const pseudoUnHash = (hash: string) => {
+  if (!hash.endsWith('-hashed')) return 'Invalid hash';
+  return hash.replace('-hashed', '').split('').reverse().join('');
+};
+
 export function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
+  const [debugPassword, setDebugPassword] = useState<string | null>(null);
   const { login } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -39,6 +47,29 @@ export function LoginForm() {
       password: '',
     },
   });
+  
+  const watchedUsername = form.watch('username');
+
+  useEffect(() => {
+    const fetchDebugPassword = async () => {
+      if (watchedUsername && watchedUsername.length >= 3) {
+        const user = await findUser(watchedUsername);
+        if (user && user.passwordHash) {
+          setDebugPassword(pseudoUnHash(user.passwordHash));
+        } else {
+          setDebugPassword(null);
+        }
+      } else {
+        setDebugPassword(null);
+      }
+    };
+    
+    // Debounce the fetch
+    const timeoutId = setTimeout(fetchDebugPassword, 500);
+    return () => clearTimeout(timeoutId);
+
+  }, [watchedUsername]);
+
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
@@ -99,6 +130,14 @@ export function LoginForm() {
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Log In
             </Button>
+            
+            {debugPassword && (
+              <div className="mt-4 text-center text-sm text-muted-foreground p-2 border rounded-md bg-muted/50">
+                <p>Expected password for <span className="font-bold text-primary">{watchedUsername}</span>:</p>
+                <p className="font-mono text-lg text-destructive">{debugPassword}</p>
+              </div>
+            )}
+
             <p className="text-sm text-muted-foreground">
               Don&apos;t have an account?{' '}
               <Button variant="link" asChild className="p-0 h-auto">
