@@ -20,9 +20,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { addResults, getGame, updateGame } from '@/app/actions';
 
 export default function GamePage() {
-  const { user, isLoading: authLoading, getStoredData, setStoredData } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const params = useParams();
   const categorySlug = params.category as string;
@@ -41,21 +42,22 @@ export default function GamePage() {
   }, [user, authLoading, router]);
 
   useEffect(() => {
-    if (user) {
-      const data = getStoredData();
-      const foundGame = data.games.find(g => g.id === gameId);
-      if (foundGame) {
-        setGame(foundGame);
-        if (foundGame.status === 'finished') {
-          const gameWinner = foundGame.players.find(p => p.score >= foundGame.maxPoints);
-          setWinner(gameWinner || null);
+    if (user && gameId) {
+      setIsLoading(true);
+      getGame(gameId).then(foundGame => {
+        if (foundGame) {
+          setGame(foundGame);
+          if (foundGame.status === 'finished') {
+            const gameWinner = foundGame.players.sort((a,b) => b.score - a.score)[0];
+            setWinner(gameWinner || null);
+          }
         }
-      }
-      setIsLoading(false);
+        setIsLoading(false);
+      });
     }
-  }, [user, gameId, getStoredData]);
+  }, [user, gameId]);
 
-  const handleScoreUpdate = (playerName: string, newScore: number) => {
+  const handleScoreUpdate = async (playerName: string, newScore: number) => {
     if (!game) return;
 
     const updatedPlayers = game.players.map(p =>
@@ -64,27 +66,19 @@ export default function GamePage() {
     
     let updatedGame: Game = { ...game, players: updatedPlayers };
 
-    if (newScore >= game.maxPoints) {
+    const gameWinner = updatedPlayers.find(p => p.score >= game.maxPoints);
+
+    if (gameWinner) {
       updatedGame.status = 'finished';
-      setWinner(updatedGame.players.find(p => p.name === playerName) || null);
+      setWinner(updatedPlayers.find(p => p.name === playerName) || null);
       
-      const data = getStoredData();
       const newResults = updatedGame.players.map(p => ({ playerName: p.name, score: p.score }));
-      const categoryResults = data.results[game.category] || [];
-      
-      const updatedResults = {
-        ...data.results,
-        [game.category]: [...categoryResults, ...newResults]
-      };
-      
-      const updatedGames = data.games.map(g => g.id === gameId ? updatedGame : g);
-      setStoredData({ ...data, games: updatedGames, results: updatedResults });
+      await addResults(game.category, newResults);
+      await updateGame(gameId, updatedGame);
       setGame(updatedGame);
     } else {
-        const data = getStoredData();
-        const updatedGames = data.games.map(g => g.id === gameId ? updatedGame : g);
-        setStoredData({ ...data, games: updatedGames });
-        setGame(updatedGame);
+      await updateGame(gameId, updatedGame);
+      setGame(updatedGame);
     }
   };
 

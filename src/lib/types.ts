@@ -1,3 +1,5 @@
+import { ObjectId } from "mongodb";
+
 export type User = {
   username: string;
   passwordHash: string;
@@ -22,6 +24,7 @@ export type GameResult = {
   score: number;
 };
 
+// This type is no longer a single object, but represents collections in the DB
 export type StoredData = {
   users: User[];
   games: Game[];

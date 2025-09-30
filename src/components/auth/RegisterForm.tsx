@@ -41,9 +41,9 @@ export function RegisterForm() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    const success = register(values.username, values.password);
+    const success = await register(values.username, values.password);
     if (success) {
       router.push('/dashboard');
     } else {

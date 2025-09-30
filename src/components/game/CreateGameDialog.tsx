@@ -18,11 +18,11 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
-import type { Game, GameCategory, Player, StoredData } from '@/lib/types';
-import { v4 as uuidv4 } from 'uuid';
+import type { Game, GameCategory } from '@/lib/types';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { createGame } from '@/app/actions';
 
 interface CreateGameDialogProps {
   children: React.ReactNode;
@@ -42,7 +42,7 @@ const formSchema = z.object({
 export function CreateGameDialog({ children, category, onGameCreated }: CreateGameDialogProps) {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const { getStoredData, setStoredData, user } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -59,10 +59,9 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
     name: 'players',
   });
   
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
     setIsLoading(true);
     
-    // Using a library for uuid is better than Math.random
     const gameId = 'game-' + Math.random().toString(36).substr(2, 9);
 
     const newGame: Game = {
@@ -75,9 +74,7 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
     };
     
     try {
-      const data: StoredData = getStoredData();
-      const updatedGames = [...data.games, newGame];
-      setStoredData({ ...data, games: updatedGames });
+      await createGame(newGame);
       onGameCreated(newGame);
       toast({
         title: 'Game Created!',

@@ -40,9 +40,9 @@ export function LoginForm() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    const success = login(values.username, values.password);
+    const success = await login(values.username, values.password);
     if (success) {
       router.push('/dashboard');
     } else {

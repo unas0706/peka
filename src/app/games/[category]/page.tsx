@@ -2,9 +2,9 @@
 
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter, useParams } from 'next/navigation';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Header } from '@/components/layout/Header';
-import { Loader2, PlusCircle, Gamepad2, History } from 'lucide-react';
+import { Loader2, PlusCircle, Gamepad2 } from 'lucide-react';
 import type { Game, GameCategory } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { CreateGameDialog } from '@/components/game/CreateGameDialog';
@@ -12,9 +12,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { Leaderboard } from '@/components/game/Leaderboard';
+import { getGames } from '@/app/actions';
 
 export default function CategoryPage() {
-  const { user, isLoading, getStoredData } = useAuth();
+  const { user, isLoading } = useAuth();
   const router = useRouter();
   const params = useParams();
   const categorySlug = params.category as string;
@@ -34,13 +35,16 @@ export default function CategoryPage() {
     }
   }, [user, isLoading, router]);
 
-  useEffect(() => {
-    if (isClient) {
-      const allGames = getStoredData().games;
-      const filteredGames = allGames.filter(game => game.category === categoryName && game.status === 'ongoing');
-      setGames(filteredGames);
+  const fetchGames = useCallback(async () => {
+    if (isClient && user) {
+        const fetchedGames = await getGames(categoryName);
+        setGames(fetchedGames);
     }
-  }, [isClient, getStoredData, categoryName]);
+  }, [isClient, user, categoryName]);
+
+  useEffect(() => {
+    fetchGames();
+  }, [fetchGames]);
 
   const handleGameCreated = (newGame: Game) => {
     setGames(prev => [...prev, newGame]);

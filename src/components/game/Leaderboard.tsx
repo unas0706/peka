@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAuth } from '@/hooks/use-auth';
 import type { GameCategory, GameResult } from '@/lib/types';
-import { generateLeaderboardAction } from '@/app/actions';
+import { generateLeaderboardAction, getResults } from '@/app/actions';
 import { Loader2, Trophy } from 'lucide-react';
 import { MarkdownTable } from './MarkdownTable';
 
@@ -13,7 +12,6 @@ interface LeaderboardProps {
 }
 
 export function Leaderboard({ category }: LeaderboardProps) {
-  const { getStoredData } = useAuth();
   const [leaderboard, setLeaderboard] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -21,8 +19,7 @@ export function Leaderboard({ category }: LeaderboardProps) {
     async function fetchLeaderboard() {
       setIsLoading(true);
       try {
-        const storedData = getStoredData();
-        const results: GameResult[] = storedData.results?.[category] || [];
+        const results: GameResult[] = await getResults(category);
         
         if (results.length > 0) {
           const generatedLeaderboard = await generateLeaderboardAction({
@@ -42,7 +39,7 @@ export function Leaderboard({ category }: LeaderboardProps) {
     }
 
     fetchLeaderboard();
-  }, [category, getStoredData]);
+  }, [category]);
 
   return (
     <Card>
