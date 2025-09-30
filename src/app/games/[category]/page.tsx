@@ -58,6 +58,8 @@ export default function CategoryPage() {
       </div>
     );
   }
+  
+  const ongoingGames = games.filter(g => g.status === 'ongoing');
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -89,9 +91,9 @@ export default function CategoryPage() {
                             </CardTitle>
                             </CardHeader>
                             <CardContent>
-                            {games.length > 0 ? (
+                            {ongoingGames.length > 0 ? (
                                 <div className="space-y-4">
-                                {games.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(game => (
+                                {ongoingGames.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(game => (
                                     <Link key={game.id} href={`/games/${categorySlug}/${game.id}`}>
                                     <div className="p-4 border rounded-lg hover:bg-accent/50 transition-colors">
                                         <div className="flex justify-between items-center">

@@ -48,7 +48,8 @@ export async function ensureUsersExist(usernames: string[]): Promise<void> {
 
 export async function getGames(category: string): Promise<Game[]> {
   const games = await getCollection('games');
-  const gameList = await games.find({ category, status: 'ongoing' }).project({_id: 0}).toArray();
+  // Fetch all games for a category to allow for stat calculation (played, losses etc)
+  const gameList = await games.find({ category }).project({_id: 0}).toArray();
   return gameList as Game[];
 }
 
