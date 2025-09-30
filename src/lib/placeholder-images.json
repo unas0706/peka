@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "least-count",
+      "description": "A placeholder image for the Least Count card game category.",
+      "imageUrl": "https://images.unsplash.com/photo-1503482618211-c70b46ede8b0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxjYXJkJTIwZ2FtZXxlbnwwfHx8fDE3NTkxNTQyOTh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "card game"
+    },
+    {
+      "id": "sequence",
+      "description": "A placeholder image for the Sequence card game category.",
+      "imageUrl": "https://images.unsplash.com/photo-1615650574132-10488b88f4f0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxzdHJhdGVneSUyMGJvYXJkfGVufDB8fHx8MTc1OTIxODU0N3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "strategy board"
+    },
+    {
+      "id": "spades",
+      "description": "A placeholder image for the Spades card game category.",
+      "imageUrl": "https://images.unsplash.com/photo-1501003878151-d3cb87799705?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxwbGF5aW5nJTIwY2FyZHN8ZW58MHx8fHwxNzU5MTQwNDE4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "playing cards"
+    }
+  ]
 }
