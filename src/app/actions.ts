@@ -18,13 +18,18 @@ const getCollection = async (name: keyof StoredData) => {
 
 export async function findUser(username: string): Promise<User | null> {
   const users = await getCollection('users');
-  // Use a case-sensitive query by default (MongoDB is case-sensitive by default)
+  // Use a case-sensitive query (MongoDB is case-sensitive by default)
   const user = await users.findOne({ username });
   if (!user) return null;
-  // Convert _id to string and remove passwordHash for security
-  const { _id, ...userWithoutId } = user;
-  return { username: user.username, passwordHash: user.passwordHash };
+  
+  // The user object from MongoDB has an _id property which is not serializable.
+  // We need to return a plain object that matches the `User` type.
+  return {
+    username: user.username,
+    passwordHash: user.passwordHash,
+  };
 }
+
 
 export async function createUser(user: User): Promise<void> {
   const users = await getCollection('users');
