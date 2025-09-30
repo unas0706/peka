@@ -66,7 +66,7 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
         });
         return;
     }
-
+    
     setIsLoading(true);
     
     try {
