@@ -32,6 +32,16 @@ export async function getGames(category: string): Promise<Game[]> {
   return gameList as Game[];
 }
 
+export async function getUserGamesForCategory(category: string, username: string): Promise<Game[]> {
+    const games = await getCollection('games');
+    const userGames = await games.find({ 
+        category, 
+        'players.name': username 
+    }).project({_id: 0}).toArray();
+    return userGames as Game[];
+}
+
+
 export async function getGame(gameId: string): Promise<Game | null> {
     const games = await getCollection('games');
     const game = await games.findOne({ id: gameId }, { projection: { _id: 0 } });

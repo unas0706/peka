@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { Leaderboard } from '@/components/game/Leaderboard';
 import { getGames } from '@/app/actions';
+import { UserStats } from '@/components/game/UserStats';
 
 export default function CategoryPage() {
   const { user, isLoading } = useAuth();
@@ -78,37 +79,44 @@ export default function CategoryPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 font-headline text-2xl">
-                    <Gamepad2 />
-                    Ongoing Games
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {games.length > 0 ? (
-                    <div className="space-y-4">
-                      {games.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(game => (
-                        <Link key={game.id} href={`/games/${categorySlug}/${game.id}`}>
-                          <div className="p-4 border rounded-lg hover:bg-accent/50 transition-colors">
-                            <div className="flex justify-between items-center">
-                              <span className="font-semibold">Game vs {game.players.length} players</span>
-                              <span className="text-sm text-muted-foreground">
-                                {formatDistanceToNow(new Date(game.createdAt), { addSuffix: true })}
-                              </span>
-                            </div>
-                            <div className="text-sm text-muted-foreground mt-1">
-                              Max points: {game.maxPoints}
-                            </div>
-                          </div>
-                        </Link>
-                      ))}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div className="md:col-span-2">
+                        <Card>
+                            <CardHeader>
+                            <CardTitle className="flex items-center gap-2 font-headline text-2xl">
+                                <Gamepad2 />
+                                Ongoing Games
+                            </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                            {games.length > 0 ? (
+                                <div className="space-y-4">
+                                {games.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map(game => (
+                                    <Link key={game.id} href={`/games/${categorySlug}/${game.id}`}>
+                                    <div className="p-4 border rounded-lg hover:bg-accent/50 transition-colors">
+                                        <div className="flex justify-between items-center">
+                                        <span className="font-semibold">Game vs {game.players.length} players</span>
+                                        <span className="text-sm text-muted-foreground">
+                                            {formatDistanceToNow(new Date(game.createdAt), { addSuffix: true })}
+                                        </span>
+                                        </div>
+                                        <div className="text-sm text-muted-foreground mt-1">
+                                        Max points: {game.maxPoints}
+                                        </div>
+                                    </div>
+                                    </Link>
+                                ))}
+                                </div>
+                            ) : (
+                                <p className="text-center text-muted-foreground py-8">No ongoing games. Create one to get started!</p>
+                            )}
+                            </CardContent>
+                        </Card>
                     </div>
-                  ) : (
-                    <p className="text-center text-muted-foreground py-8">No ongoing games. Create one to get started!</p>
-                  )}
-                </CardContent>
-              </Card>
+                    <div className="md:col-span-1">
+                        <UserStats category={categoryName} username={user.username} />
+                    </div>
+                </div>
             </div>
             <div className="lg:col-span-1">
                <Leaderboard category={categoryName} />
