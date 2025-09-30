@@ -10,10 +10,15 @@ const pseudoHash = (password: string) => {
   return password.split('').reverse().join('') + '-hashed';
 };
 
+interface LoginResult {
+  success: boolean;
+  message: string;
+}
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<boolean>;
+  login: (username: string, password: string) => Promise<LoginResult>;
   register: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
 }
@@ -43,14 +48,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkUser();
   }, [checkUser]);
 
-  const login = async (username: string, password: string): Promise<boolean> => {
+  const login = async (username: string, password: string): Promise<LoginResult> => {
     const foundUser = await findUser(username);
-    if (foundUser && foundUser.passwordHash === pseudoHash(password)) {
-      setUser(foundUser);
-      sessionStorage.setItem('peka-user', foundUser.username);
-      return true;
+    if (!foundUser) {
+      return { success: false, message: 'User not found.' };
     }
-    return false;
+    if (foundUser.passwordHash !== pseudoHash(password)) {
+      return { success: false, message: 'Invalid password.' };
+    }
+    setUser(foundUser);
+    sessionStorage.setItem('peka-user', foundUser.username);
+    return { success: true, message: 'Login successful.' };
   };
 
   const register = async (username: string, password: string): Promise<boolean> => {

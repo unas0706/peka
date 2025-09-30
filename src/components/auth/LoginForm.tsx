@@ -42,8 +42,8 @@ export function LoginForm() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
-    const success = await login(values.username, values.password);
-    if (success) {
+    const result = await login(values.username, values.password);
+    if (result.success) {
       toast({
         title: 'Login Successful',
         description: `Welcome back, ${values.username}!`,
@@ -53,7 +53,7 @@ export function LoginForm() {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: 'Invalid username or password.',
+        description: result.message,
       });
       setIsLoading(false);
     }
