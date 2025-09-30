@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type { GameCategory, GameResult } from '@/lib/types';
-import { getResults } from '@/app/actions';
+import type { Game, GameCategory, GameResult } from '@/lib/types';
+import { getResults, getGames } from '@/app/actions';
 import { Loader2, Trophy } from 'lucide-react';
 import { MarkdownTable } from './MarkdownTable';
 
@@ -28,30 +28,50 @@ export function Leaderboard({ category }: LeaderboardProps) {
       setIsLoading(true);
       try {
         const results: GameResult[] = await getResults(category);
+        const allGames: Game[] = await getGames(category);
         
         if (results.length > 0) {
-          // Aggregate wins using a Map for safer key handling
+          // Aggregate wins
           const playerWins = new Map<string, number>();
           results.forEach(result => {
             if (result.winnerName) {
               playerWins.set(result.winnerName, (playerWins.get(result.winnerName) || 0) + 1);
             }
           });
+
+          // Aggregate games played
+          const gamesPlayed = new Map<string, number>();
+          allGames.forEach(game => {
+            game.players.forEach(player => {
+                gamesPlayed.set(player.name, (gamesPlayed.get(player.name) || 0) + 1);
+            });
+          });
           
-          const aggregatedResults = Array.from(playerWins.entries()).map(([playerName, wins]) => ({
+          const aggregatedStats = Array.from(gamesPlayed.keys()).map(playerName => ({
             playerName,
-            wins
+            wins: playerWins.get(playerName) || 0,
+            played: gamesPlayed.get(playerName) || 0,
           }));
 
-          // Sort players by wins in descending order
-          const sortedPlayers = aggregatedResults.sort((a, b) => b.wins - a.wins);
+          // Calculate win ratio and sort players
+          const sortedPlayers = aggregatedStats
+            .map(player => ({
+                ...player,
+                winRatio: player.played > 0 ? (player.wins / player.played) * 100 : 0
+            }))
+            .sort((a, b) => b.wins - a.wins); // Sort by wins descending
 
           // Take top 3
           const top3 = sortedPlayers.slice(0, 3);
           
           // Format into markdown table
-          const tableData = top3.map((player, index) => [index + 1, player.playerName, player.wins]);
-          const markdown = toMarkdownTable(['Rank', 'Player', 'Wins'], tableData);
+          const tableData = top3.map((player, index) => [
+            index + 1, 
+            player.playerName, 
+            player.wins,
+            `${player.winRatio.toFixed(0)}%`
+          ]);
+          const markdown = toMarkdownTable(['Rank', 'Player', 'Wins', 'Win Ratio'], tableData);
           
           setLeaderboard(markdown);
         } else {
