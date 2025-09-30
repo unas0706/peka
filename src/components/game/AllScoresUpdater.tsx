@@ -175,15 +175,15 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Score Updates</AlertDialogTitle>
             <AlertDialogDescription>
-              <div>
-                Are you sure you want to add the following points?
+              Are you sure you want to add the following points?
+            </AlertDialogDescription>
+            <div className="text-sm text-muted-foreground">
                 <ul className="mt-2 list-disc list-inside">
                   {pendingUpdates?.map(u => (
                     <li key={u.playerName}><strong>{u.playerName}:</strong> {u.points} points</li>
                   ))}
                 </ul>
               </div>
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
