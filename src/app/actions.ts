@@ -39,8 +39,8 @@ export async function findUser(username: string): Promise<User | null> {
   );
   if (!user) return null;
   // Convert _id to string and remove passwordHash for security
-  const { _id, ...userWithoutId } = user;
-  return userWithoutId as User;
+  const { _id, passwordHash, ...userWithoutId } = user;
+  return { username: user.username, passwordHash: user.passwordHash };
 }
 
 export async function createUser(user: User): Promise<void> {

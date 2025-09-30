@@ -74,52 +74,49 @@ export default function GamePage() {
       return player;
     });
 
+    const newGameData: Partial<Game> = { players: updatedPlayers };
     const isSpades = game.category === 'Spades';
-    let gameWinner: Player | undefined;
-
+    let gameWinner: Player | null = null;
     const playersAtOrOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
 
     if (playersAtOrOverMax.length > 0) {
-      if (isSpades) {
-        // Game ends when any player reaches max points. Highest score wins.
-        gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
-      } else {
-        // For other games, players who reach max points lose.
-        const potentialLosers = playersAtOrOverMax;
-        const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
-
-        if (updatedPlayers.length - potentialLosers.length === 1 && updatedPlayers.length > 1) {
-          // If only one player is left under the max score, they win.
-          gameWinner = nonLosers[0];
-        } else if (nonLosers.length === 0) {
-          // If all players reach max score in the same round, the one with the lowest score among them wins.
-          gameWinner = [...potentialLosers].sort((a, b) => a.score - b.score)[0];
+        if (isSpades) {
+            // In Spades, game ends when AT LEAST one player reaches max points. Highest score wins.
+            gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
+        } else {
+            // In other games, any player who crosses the score limit is a potential loser.
+            const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
+            // If only one player is left under the score limit (and there are more than 1 players total), they win.
+            if (nonLosers.length === 1 && updatedPlayers.length > 1) {
+                gameWinner = nonLosers[0];
+            } else if (nonLosers.length === 0) {
+                // If all players cross the limit in the same round, the one with the lowest score among them wins.
+                gameWinner = [...playersAtOrOverMax].sort((a, b) => a.score - b.score)[0];
+            }
         }
-        // If more than one player is under max, game continues.
-      }
     }
-    
+
     try {
-      if (gameWinner) {
-          const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
-          setWinner(gameWinner);
-          await updateGame(gameId, { status: 'finished', players: updatedPlayers });
-          const newResults = finalGame.players.map(p => ({ playerName: p.name, score: p.score }));
-          await addResults(game.category, newResults);
-          setGame(finalGame);
-          toast({
-            title: "Game Over!",
-            description: `${gameWinner.name} has won the game!`,
-          });
-      } else {
-          const updatedGame: Game = { ...game, players: updatedPlayers };
-          await updateGame(gameId, { players: updatedPlayers });
-          setGame(updatedGame);
-          toast({
-            title: `Scores Updated!`,
-            description: `Added a total of ${totalPointsAdded} points across ${updates.length} player(s).`,
-          });
-      }
+        if (gameWinner) {
+            newGameData.status = 'finished';
+            setWinner(gameWinner);
+            await updateGame(gameId, newGameData);
+            await addResults(game.category, newGameData.players!.map(p => ({ playerName: p.name, score: p.score })));
+            
+            setGame(prevGame => prevGame ? { ...prevGame, ...newGameData } as Game : null);
+
+            toast({
+                title: "Game Over!",
+                description: `${gameWinner.name} has won the game!`,
+            });
+        } else {
+            await updateGame(gameId, newGameData);
+            setGame(prevGame => prevGame ? { ...prevGame, ...newGameData } as Game : null);
+            toast({
+                title: `Scores Updated!`,
+                description: `Added a total of ${totalPointsAdded} points across ${updates.length} player(s).`,
+            });
+        }
     } catch (error) {
        toast({
         variant: 'destructive',
