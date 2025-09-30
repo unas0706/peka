@@ -2,6 +2,7 @@
 
 import { connectToDatabase } from '@/lib/db';
 import { Game, GameResult, StoredData, User } from '@/lib/types';
+import { CollationOptions } from 'mongodb';
 
 // In a real app, this would be a proper async hashing function.
 // For this MVP, we simulate it with a simple transform.
@@ -18,9 +19,14 @@ const getCollection = async (name: keyof StoredData) => {
 
 export async function findUser(username: string): Promise<User | null> {
   const users = await getCollection('users');
+  // Strength 3 ensures case-sensitivity. Level 1 and 2 are case-insensitive.
+  const collation: CollationOptions = { locale: 'en', strength: 3 };
   const userDoc = await users.findOne(
     { username: username },
-    { projection: { _id: 0, username: 1, passwordHash: 1 } }
+    { 
+      projection: { _id: 0, username: 1, passwordHash: 1 },
+      collation: collation
+    }
   );
 
   if (!userDoc) {
