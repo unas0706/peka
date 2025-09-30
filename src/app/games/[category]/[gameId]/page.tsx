@@ -61,28 +61,33 @@ export default function GamePage() {
 
   const handleScoreUpdate = async (playerName: string, newScore: number) => {
     if (!game) return;
-
+  
     const updatedPlayers = game.players.map(p =>
       p.name === playerName ? { ...p, score: newScore } : p
     );
-
+  
     const isSpades = game.category === 'Spades';
     let gameWinner: Player | undefined;
+  
+    const playersReachedMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
 
-    if (isSpades) {
-        // In Spades, we can only declare a winner if someone has reached the max points
-        const potentialWinners = updatedPlayers.filter(p => p.score >= game.maxPoints);
+    if (playersReachedMax.length > 0) {
+      if (isSpades) {
+        // In Spades, the highest score among those who reached max points wins.
+        gameWinner = playersReachedMax.sort((a, b) => b.score - a.score)[0];
+      } else {
+        // In other games, the first to cross maxPoints loses.
+        // We find the winner among players who haven't crossed the maxPoints.
+        const potentialWinners = updatedPlayers.filter(p => p.score < game.maxPoints);
         if (potentialWinners.length > 0) {
-            gameWinner = potentialWinners.sort((a,b) => b.score - a.score)[0];
+            gameWinner = potentialWinners.sort((a, b) => a.score - b.score)[0];
+        } else {
+            // If all players cross maxPoints simultaneously, the one with the lowest score wins.
+            gameWinner = updatedPlayers.sort((a,b) => a.score - b.score)[0];
         }
-    } else {
-        // In other games, the first to cross maxPoints loses, so the winner is the one with the lowest score.
-        const loser = updatedPlayers.find(p => p.score >= game.maxPoints);
-        if (loser) {
-            gameWinner = updatedPlayers.filter(p => p.name !== loser.name).sort((a,b) => a.score - b.score)[0];
-        }
+      }
     }
-
+  
     if (gameWinner) {
       const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
       setWinner(gameWinner);
@@ -122,8 +127,7 @@ export default function GamePage() {
     );
   }
 
-  const sortedPlayers = [...game.players].sort((a, b) => b.score - a.score);
-  const isSpades = game.category === 'Spades';
+  const sortedPlayers = [...game.players].sort((a, b) => game.category === 'Spades' ? b.score - a.score : a.score - b.score);
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -140,7 +144,7 @@ export default function GamePage() {
             <CardHeader>
               <CardTitle className="font-headline text-3xl">{categoryName} Game</CardTitle>
               <CardDescription>
-                {isSpades ? `First to reach ${game.maxPoints} points wins.` : `First to reach ${game.maxPoints} points loses.`} Game created on {new Date(game.createdAt).toLocaleDateString()}.
+                {game.category === 'Spades' ? `First to reach ${game.maxPoints} points wins.` : `First to reach ${game.maxPoints} points loses.`} Game created on {new Date(game.createdAt).toLocaleDateString()}.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -172,7 +176,7 @@ export default function GamePage() {
                     player={player}
                     maxPoints={game.maxPoints}
                     onScoreUpdate={handleScoreUpdate}
-                    isSpades={isSpades}
+                    isSpades={game.category === 'Spades'}
                     />
                 ))}
                 </CardContent>

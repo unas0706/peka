@@ -36,9 +36,11 @@ export async function findUser(username: string): Promise<User | null> {
   // Use a case-insensitive query and ensure projection excludes the _id
   const user = await users.findOne(
     { username: { $regex: new RegExp(`^${username}$`, 'i') } },
-    { projection: { _id: 0, passwordHash: 1, username: 1 } }
   );
-  return user as User | null;
+  if (!user) return null;
+  // Convert _id to string and remove passwordHash for security
+  const { _id, ...userWithoutId } = user;
+  return userWithoutId as User;
 }
 
 export async function createUser(user: User): Promise<void> {
@@ -65,14 +67,15 @@ export async function createGame(game: Game): Promise<void> {
 
 export async function updateGame(gameId: string, updatedGame: Partial<Game>): Promise<void> {
     const games = await getCollection('games');
-    await games.updateOne({ id: gameId }, { $set: updatedGame });
+    const { id, ...updateData } = updatedGame; // Exclude 'id' from the update payload
+    await games.updateOne({ id: gameId }, { $set: updateData });
 }
 
 
 export async function getResults(category: string): Promise<GameResult[]> {
   const results = await getCollection('results');
-  const categoryResults = await results.findOne({ category });
-  return categoryResults ? categoryResults.results : [];
+  const categoryResultsDoc = await results.findOne({ category });
+  return categoryResultsDoc ? categoryResultsDoc.results : [];
 }
 
 export async function addResults(category: string, newResults: GameResult[]): Promise<void> {

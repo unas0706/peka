@@ -32,7 +32,7 @@ const generateLeaderboardPrompt = ai.definePrompt({
   name: 'generateLeaderboardPrompt',
   input: {schema: GenerateLeaderboardInputSchema},
   output: {schema: GenerateLeaderboardOutputSchema},
-  prompt: `You are an AI assistant that generates leaderboards for different game categories based on game results.
+  prompt: `You are an AI assistant that generates leaderboards for different game categories based on game results. The game "Spades" is won by the highest score, while other games are won by the lowest score.
 
   Given the following game category: {{category}}
   And the following game results:
@@ -40,8 +40,8 @@ const generateLeaderboardPrompt = ai.definePrompt({
   - Player: {{playerName}}, Score: {{score}}
   {{/each}}
 
-  Generate a leaderboard that ranks players based on their scores. Only include the top 3 players in the leaderboard.
-  Format the leaderboard as a markdown table with the columns Rank, Player, and Score.
+  Generate a leaderboard that ranks players based on their scores, considering the winning condition for the category. Only include the top 3 players in the leaderboard.
+  Format the leaderboard as a markdown table with the columns "Rank", "Player", and "Score".
 `,
 });
 
@@ -56,4 +56,3 @@ const generateLeaderboardFlow = ai.defineFlow(
     return output!;
   }
 );
-
