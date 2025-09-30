@@ -37,10 +37,10 @@ export async function ensureUsersExist(usernames: string[]): Promise<void> {
   for (const username of usernames) {
     const existingUser = await findUser(username);
     if (!existingUser) {
-      // Create a guest user with a default/unusable password
+      // Create a guest user with a default password
       await createUser({
         username,
-        passwordHash: pseudoHash(`guest-password-for-${username}`),
+        passwordHash: pseudoHash(`password`),
       });
     }
   }
