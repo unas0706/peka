@@ -30,34 +30,29 @@ export function Leaderboard({ category }: LeaderboardProps) {
         const results: GameResult[] = await getResults(category);
         
         if (results.length > 0) {
-          // Aggregate scores
-          const playerScores: { [key: string]: number[] } = {};
+          // Aggregate wins
+          const playerWins: { [key: string]: number } = {};
           results.forEach(r => {
-            if (!playerScores[r.playerName]) {
-              playerScores[r.playerName] = [];
+            if (!playerWins[r.winnerName]) {
+              playerWins[r.winnerName] = 0;
             }
-            playerScores[r.playerName].push(r.score);
+            playerWins[r.winnerName]++;
           });
           
-          const aggregatedResults = Object.entries(playerScores).map(([playerName, scores]) => ({
+          const aggregatedResults = Object.entries(playerWins).map(([playerName, wins]) => ({
             playerName,
-            // For this simple leaderboard, we'll just average the scores.
-            // A real app might have more complex logic.
-            score: scores.reduce((a, b) => a + b, 0) / scores.length
+            wins
           }));
 
-          // Sort players
-          const isSpades = category === 'Spades';
-          const sortedPlayers = aggregatedResults.sort((a, b) => {
-            return isSpades ? b.score - a.score : a.score - b.score;
-          });
+          // Sort players by wins
+          const sortedPlayers = aggregatedResults.sort((a, b) => b.wins - a.wins);
 
           // Take top 3
           const top3 = sortedPlayers.slice(0, 3);
           
           // Format into markdown table
-          const tableData = top3.map((player, index) => [index + 1, player.playerName, Math.round(player.score)]);
-          const markdown = toMarkdownTable(['Rank', 'Player', 'Score'], tableData);
+          const tableData = top3.map((player, index) => [index + 1, player.playerName, player.wins]);
+          const markdown = toMarkdownTable(['Rank', 'Player', 'Wins'], tableData);
           
           setLeaderboard(markdown);
         } else {

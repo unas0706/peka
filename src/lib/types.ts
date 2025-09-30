@@ -21,7 +21,7 @@ export type Game = {
 };
 
 export type GameResult = {
-  playerName: string;
+  winnerName: string;
   score: number;
 };
 

@@ -20,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { addResults, getGame, updateGame } from '@/app/actions';
+import { addResult, getGame, updateGame } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -115,7 +115,7 @@ export default function GamePage() {
         setWinner(gameWinner);
         
         await updateGame(gameId, newGameData);
-        await addResults(game.category, updatedPlayers.map(p => ({ playerName: p.name, score: p.score })));
+        await addResult(game.category, { winnerName: gameWinner.name, score: gameWinner.score });
   
         setGame(prevGame => prevGame ? { ...prevGame, ...newGameData, status: 'finished' } as Game : null);
   

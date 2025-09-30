@@ -56,11 +56,11 @@ export async function getResults(category: string): Promise<GameResult[]> {
   return categoryResultsDoc ? categoryResultsDoc.results : [];
 }
 
-export async function addResults(category: string, newResults: GameResult[]): Promise<void> {
+export async function addResult(category: string, newResult: GameResult): Promise<void> {
   const results = await getCollection('results');
   await results.updateOne(
     { category },
-    { $push: { results: { $each: newResults } } },
+    { $push: { results: newResult } },
     { upsert: true }
   );
 }
