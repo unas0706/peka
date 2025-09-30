@@ -8,6 +8,7 @@ export type User = {
 export type Player = {
   name: string;
   score: number;
+  status: 'active' | 'eliminated';
 };
 
 export type Game = {

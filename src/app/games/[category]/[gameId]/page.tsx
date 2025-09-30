@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/use-auth';
 import type { Game, GameCategory, Player } from '@/lib/types';
 import { Header } from '@/components/layout/Header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, Trophy, Crown, ArrowLeft } from 'lucide-react';
+import { Loader2, Trophy, Crown, ArrowLeft, UserX } from 'lucide-react';
 import { AllScoresUpdater, ScoreUpdateData } from '@/components/game/AllScoresUpdater';
 import { Progress } from '@/components/ui/progress';
 import Link from 'next/link';
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { addResults, getGame, updateGame } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 export default function GamePage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -63,67 +64,85 @@ export default function GamePage() {
 
   const handleScoreUpdate = async (updates: ScoreUpdateData[]) => {
     if (!game) return;
-
-    let totalPointsAdded = 0;
-    const updatedPlayers = game.players.map(player => {
+  
+    const isSpades = game.category === 'Spades';
+  
+    // Calculate new scores
+    const playersWithNewScores = game.players.map(player => {
       const updateTotal = updates.find(u => u.playerName === player.name);
       if (updateTotal) {
-        totalPointsAdded += updateTotal.points;
         return { ...player, score: player.score + updateTotal.points };
       }
       return player;
     });
-
+  
+    // Determine player statuses (active/eliminated) for non-Spades games
+    const updatedPlayers = playersWithNewScores.map(player => {
+        if (!isSpades && player.score >= game.maxPoints) {
+            return { ...player, status: 'eliminated' as const };
+        }
+        return player;
+    });
+  
     const newGameData: Partial<Game> = { players: updatedPlayers };
-    const isSpades = game.category === 'Spades';
     let gameWinner: Player | null = null;
-    
-    // Determine if game is over
+  
+    // Determine if the game is over
+    const activePlayers = updatedPlayers.filter(p => p.status === 'active');
+  
     if (!isSpades) {
-        // Non-Spades games: check for players over the limit
-        const playersOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
-        if (updatedPlayers.length - playersOverMax.length === 1 && updatedPlayers.length > 1) {
-            // If exactly one player remains under the limit, they are the winner.
-            gameWinner = updatedPlayers.find(p => p.score < game.maxPoints)!;
-        } else if (updatedPlayers.length > 1 && updatedPlayers.length === playersOverMax.length) {
-            // If all players go over in the same round, the one with the lowest score among them wins.
-            gameWinner = playersOverMax.sort((a,b) => a.score - b.score)[0];
-        }
-    } else {
-        // Spades: Game ends when at least one player meets or exceeds the max score.
-        const playersAtOrOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
-        if (playersAtOrOverMax.length > 0) {
-            // Highest score wins.
-            gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
-        }
+      if (activePlayers.length === 1 && updatedPlayers.length > 1) {
+        // One player remains, they are the winner
+        gameWinner = activePlayers[0];
+      } else if (activePlayers.length === 0 && updatedPlayers.length > 1) {
+        // All remaining players were eliminated in the same round.
+        // The one with the lowest score among the newly eliminated wins.
+        const updatedPlayerNames = updates.map(u => u.playerName);
+        const lastRoundEliminated = updatedPlayers.filter(p => updatedPlayerNames.includes(p.name));
+        gameWinner = lastRoundEliminated.sort((a,b) => a.score - b.score)[0];
+      }
+    } else { // Spades logic
+      const playersAtOrOverMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
+      if (playersAtOrOverMax.length > 0) {
+        // Highest score wins in Spades
+        gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
+      }
     }
-
-
+  
     try {
-        if (gameWinner) {
-            newGameData.status = 'finished';
-            setWinner(gameWinner);
-            
-            // Final update before finishing
-            await updateGame(gameId, newGameData);
-            await addResults(game.category, updatedPlayers.map(p => ({ playerName: p.name, score: p.score })));
-
-            setGame(prevGame => prevGame ? { ...prevGame, ...newGameData, status: 'finished' } as Game : null);
-
+      if (gameWinner) {
+        newGameData.status = 'finished';
+        setWinner(gameWinner);
+        
+        await updateGame(gameId, newGameData);
+        await addResults(game.category, updatedPlayers.map(p => ({ playerName: p.name, score: p.score })));
+  
+        setGame(prevGame => prevGame ? { ...prevGame, ...newGameData, status: 'finished' } as Game : null);
+  
+        toast({
+          title: "Game Over!",
+          description: `${gameWinner.name} has won the game!`,
+        });
+      } else {
+        await updateGame(gameId, newGameData);
+        setGame(prevGame => prevGame ? { ...prevGame, players: updatedPlayers } as Game : null);
+        
+        // Find newly eliminated players to announce them
+        const newlyEliminated = updatedPlayers.filter(p => p.status === 'eliminated' && game.players.find(op => op.name === p.name)?.status === 'active');
+        if (newlyEliminated.length > 0) {
             toast({
-                title: "Game Over!",
-                description: `${gameWinner.name} has won the game!`,
+                title: "Player(s) Eliminated!",
+                description: `${newlyEliminated.map(p => p.name).join(', ')} has been eliminated.`,
             });
         } else {
-            await updateGame(gameId, newGameData);
-            setGame(prevGame => prevGame ? { ...prevGame, players: updatedPlayers } as Game : null);
             toast({
                 title: `Scores Updated!`,
-                description: `Added a total of ${totalPointsAdded} points across ${updates.length} player(s).`,
+                description: `Points added successfully.`,
             });
         }
+      }
     } catch (error) {
-       toast({
+      toast({
         variant: 'destructive',
         title: 'Error',
         description: 'Could not update scores.',
@@ -157,7 +176,14 @@ export default function GamePage() {
     );
   }
 
-  const sortedPlayers = [...game.players].sort((a, b) => game.category === 'Spades' ? b.score - a.score : a.score - b.score);
+  const sortedPlayers = [...game.players].sort((a, b) => {
+    if (a.status !== b.status) {
+      return a.status === 'active' ? -1 : 1;
+    }
+    return game.category === 'Spades' ? b.score - a.score : a.score - b.score
+  });
+
+  const activePlayers = game.players.filter(p => p.status === 'active');
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -174,28 +200,35 @@ export default function GamePage() {
             <CardHeader>
               <CardTitle className="font-headline text-3xl">{categoryName} Game</CardTitle>
               <CardDescription>
-                {game.category === 'Spades' ? `First to reach ${game.maxPoints} points wins.` : `First to reach ${game.maxPoints} points loses.`} Game created on {new Date(game.createdAt).toLocaleDateString()}.
+                {game.category === 'Spades' ? `First to reach ${game.maxPoints} points wins.` : `A player is eliminated when they reach ${game.maxPoints} points.`} Game created on {new Date(game.createdAt).toLocaleDateString()}.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {sortedPlayers.map((player, index) => (
-                <div key={player.name}>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="font-bold text-lg flex items-center">
-                      {index === 0 && <Crown className="mr-2 h-5 w-5 text-yellow-500" />}
-                      {player.name}
-                    </span>
-                    <span className="font-mono text-xl font-bold">{player.score}</span>
+              {sortedPlayers.map((player, index) => {
+                const isEliminated = player.status === 'eliminated';
+                const isWinning = !isEliminated && index === 0;
+
+                return (
+                  <div key={player.name} className={cn(isEliminated && 'opacity-50')}>
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="font-bold text-lg flex items-center">
+                        {isWinning && <Crown className="mr-2 h-5 w-5 text-yellow-500" />}
+                        {isEliminated && <UserX className="mr-2 h-5 w-5 text-destructive" />}
+                        {player.name}
+                        {isEliminated && <span className="ml-2 text-sm font-normal text-destructive">(Eliminated)</span>}
+                      </span>
+                      <span className={cn("font-mono text-xl font-bold", isEliminated && "line-through")}>{player.score}</span>
+                    </div>
+                    <Progress value={(player.score / game.maxPoints) * 100} className="h-3" />
                   </div>
-                  <Progress value={(player.score / game.maxPoints) * 100} className="h-3" />
-                </div>
-              ))}
+                )
+              })}
             </CardContent>
           </Card>
           
           {game.status === 'ongoing' && (
             <AllScoresUpdater
-                players={game.players}
+                players={activePlayers}
                 maxPoints={game.maxPoints}
                 isSpades={game.category === 'Spades'}
                 onScoreUpdate={handleScoreUpdate}

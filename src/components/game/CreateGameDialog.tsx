@@ -68,7 +68,7 @@ export function CreateGameDialog({ children, category, onGameCreated }: CreateGa
       id: gameId,
       category,
       maxPoints: values.maxPoints,
-      players: values.players.map(p => ({ ...p, score: 0 })),
+      players: values.players.map(p => ({ ...p, score: 0, status: 'active' })),
       createdAt: new Date().toISOString(),
       status: 'ongoing',
     };

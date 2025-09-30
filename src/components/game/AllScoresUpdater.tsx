@@ -44,6 +44,13 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
     },
   });
 
+  // Keep the form in sync with active players
+  useState(() => {
+    form.reset({
+        scores: players.map(p => ({ playerName: p.name, points: 0 })),
+    });
+  });
+
   const { fields } = useFieldArray({
     control: form.control,
     name: 'scores',
@@ -63,33 +70,10 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
     setIsLoading(true);
     
     try {
-      let finalUpdates: ScoreUpdateData[] = [];
-      
-      if (isSpades) {
-        finalUpdates = updates;
-      } else {
-        for (const update of updates) {
-          const player = players.find(p => p.name === update.playerName);
-          if (!player) continue;
-
-          if (player.score + update.points > maxPoints && update.points > 0) {
-            toast({
-              variant: 'destructive',
-              title: `Invalid points for ${player.name}`,
-              description: 'Score cannot exceed the maximum points for this game.',
-            });
-          }
-          finalUpdates.push(update);
-        }
-      }
-
-      if (finalUpdates.length > 0) {
-        await onScoreUpdate(finalUpdates);
+        await onScoreUpdate(updates);
         form.reset({
             scores: players.map(p => ({ playerName: p.name, points: 0 })),
         });
-      }
-
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -107,7 +91,7 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
       <Card className="mt-8">
         <CardHeader>
           <CardTitle className="font-headline text-2xl">Update Scores</CardTitle>
-          <CardDescription>Add points for each player and update all at once.</CardDescription>
+          <CardDescription>Add points for each active player and update all at once.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -115,6 +99,7 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {fields.map((field, index) => {
                   const player = players[index];
+                  if (!player) return null; // Should not happen if fields are in sync
                   return (
                       <div key={field.id} className="p-4 border rounded-lg">
                           <FormField
@@ -134,12 +119,16 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
                   )
                 })}
               </div>
-              <div className="flex justify-end">
-                  <Button type="submit" disabled={isLoading} size="lg">
-                      {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4"/>}
-                      Update All Scores
-                  </Button>
-              </div>
+              {players.length > 0 ? (
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={isLoading} size="lg">
+                        {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4"/>}
+                        Update All Scores
+                    </Button>
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-4">The game has concluded.</p>
+              )}
             </form>
           </Form>
         </CardContent>
