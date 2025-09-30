@@ -7,7 +7,7 @@ import type { Game, GameCategory, Player } from '@/lib/types';
 import { Header } from '@/components/layout/Header';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Loader2, Trophy, Crown, ArrowLeft } from 'lucide-react';
-import { ScoreUpdater } from '@/components/game/ScoreUpdater';
+import { AllScoresUpdater, ScoreUpdateData } from '@/components/game/AllScoresUpdater';
 import { Progress } from '@/components/ui/progress';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -59,13 +59,19 @@ export default function GamePage() {
     }
   }, [user, gameId, categoryName]);
 
-  const handleScoreUpdate = async (playerName: string, newScore: number) => {
+  const handleScoreUpdate = async (updates: ScoreUpdateData[]) => {
     if (!game) return;
-  
-    const updatedPlayers = game.players.map(p =>
-      p.name === playerName ? { ...p, score: newScore } : p
-    );
-  
+
+    // Create a mutable copy of players to update
+    let updatedPlayers = [...game.players.map(p => ({ ...p }))];
+
+    for (const update of updates) {
+      const playerIndex = updatedPlayers.findIndex(p => p.name === update.playerName);
+      if (playerIndex !== -1) {
+        updatedPlayers[playerIndex].score += update.points;
+      }
+    }
+
     const isSpades = game.category === 'Spades';
     let gameWinner: Player | undefined;
   
@@ -73,17 +79,19 @@ export default function GamePage() {
 
     if (playersReachedMax.length > 0) {
       if (isSpades) {
-        // In Spades, the highest score among those who reached max points wins.
-        gameWinner = playersReachedMax.sort((a, b) => b.score - a.score)[0];
+        // In Spades, the highest score among all players wins when someone reaches the max.
+        gameWinner = updatedPlayers.sort((a, b) => b.score - a.score)[0];
       } else {
         // In other games, the first to cross maxPoints loses.
-        // We find the winner among players who haven't crossed the maxPoints.
-        const potentialWinners = updatedPlayers.filter(p => p.score < game.maxPoints);
-        if (potentialWinners.length > 0) {
-            gameWinner = potentialWinners.sort((a, b) => a.score - b.score)[0];
+        const losers = updatedPlayers.filter(p => p.score >= game.maxPoints);
+        const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
+
+        if (nonLosers.length > 0) {
+            // Winner is the one with the lowest score among those who didn't lose
+            gameWinner = nonLosers.sort((a, b) => a.score - b.score)[0];
         } else {
             // If all players cross maxPoints simultaneously, the one with the lowest score wins.
-            gameWinner = updatedPlayers.sort((a,b) => a.score - b.score)[0];
+            gameWinner = losers.sort((a,b) => a.score - b.score)[0];
         }
       }
     }
@@ -164,23 +172,12 @@ export default function GamePage() {
           </Card>
           
           {game.status === 'ongoing' && (
-            <Card className="mt-8">
-                <CardHeader>
-                <CardTitle className="font-headline text-2xl">Update Scores</CardTitle>
-                <CardDescription>Add points for each player.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {game.players.map(player => (
-                    <ScoreUpdater
-                    key={player.name}
-                    player={player}
-                    maxPoints={game.maxPoints}
-                    onScoreUpdate={handleScoreUpdate}
-                    isSpades={game.category === 'Spades'}
-                    />
-                ))}
-                </CardContent>
-            </Card>
+            <AllScoresUpdater
+                players={game.players}
+                maxPoints={game.maxPoints}
+                isSpades={game.category === 'Spades'}
+                onScoreUpdate={handleScoreUpdate}
+            />
           )}
         </div>
       </main>
