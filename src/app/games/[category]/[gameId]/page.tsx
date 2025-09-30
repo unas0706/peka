@@ -62,53 +62,52 @@ export default function GamePage() {
   const handleScoreUpdate = async (updates: ScoreUpdateData[]) => {
     if (!game) return;
 
-    // Create a mutable copy of players to update
-    let updatedPlayers = [...game.players.map(p => ({ ...p }))];
-
-    for (const update of updates) {
-      const playerIndex = updatedPlayers.findIndex(p => p.name === update.playerName);
-      if (playerIndex !== -1) {
-        updatedPlayers[playerIndex].score += update.points;
-      }
-    }
+    const updatedPlayers = game.players.map(player => {
+      const updateTotal = updates.find(u => u.playerName === player.name);
+      return updateTotal ? { ...player, score: player.score + updateTotal.points } : player;
+    });
 
     const isSpades = game.category === 'Spades';
     let gameWinner: Player | undefined;
-  
     const playersReachedMax = updatedPlayers.filter(p => p.score >= game.maxPoints);
 
     if (playersReachedMax.length > 0) {
-      if (isSpades) {
-        // In Spades, the highest score among all players wins when someone reaches the max.
-        gameWinner = updatedPlayers.sort((a, b) => b.score - a.score)[0];
-      } else {
-        // In other games, the first to cross maxPoints loses.
-        const losers = updatedPlayers.filter(p => p.score >= game.maxPoints);
-        const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
-
-        if (nonLosers.length > 0) {
-            // Winner is the one with the lowest score among those who didn't lose
-            gameWinner = nonLosers.sort((a, b) => a.score - b.score)[0];
+        if (isSpades) {
+            // In Spades, if at least one player reaches max points, the game ends.
+            // The winner is the player with the highest score overall.
+            gameWinner = [...updatedPlayers].sort((a, b) => b.score - a.score)[0];
         } else {
-            // If all players cross maxPoints simultaneously, the one with the lowest score wins.
-            gameWinner = losers.sort((a,b) => a.score - b.score)[0];
+            // In other games, any player reaching max points is a loser.
+            const losers = playersReachedMax;
+            const nonLosers = updatedPlayers.filter(p => p.score < game.maxPoints);
+
+            if (nonLosers.length === 1 && updatedPlayers.length > 1) {
+                // If only one player is left, they are the winner.
+                gameWinner = nonLosers[0];
+            } else if (nonLosers.length === 0) {
+                // If all players reached the max score in the same round, the one with the lowest score wins.
+                gameWinner = [...losers].sort((a, b) => a.score - b.score)[0];
+            } else {
+                 // The game continues, but we might have multiple losers. The lowest score among non-losers is the current leader.
+                 // This case does not declare a winner yet.
+            }
         }
-      }
     }
-  
+
     if (gameWinner) {
-      const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
-      setWinner(gameWinner);
-      await updateGame(gameId, { status: 'finished', players: updatedPlayers });
-      const newResults = finalGame.players.map(p => ({ playerName: p.name, score: p.score }));
-      await addResults(game.category, newResults);
-      setGame(finalGame);
+        const finalGame: Game = { ...game, players: updatedPlayers, status: 'finished' };
+        setWinner(gameWinner);
+        await updateGame(gameId, { status: 'finished', players: updatedPlayers });
+        const newResults = finalGame.players.map(p => ({ playerName: p.name, score: p.score }));
+        await addResults(game.category, newResults);
+        setGame(finalGame);
     } else {
-      const updatedGame: Game = { ...game, players: updatedPlayers };
-      await updateGame(gameId, { players: updatedPlayers });
-      setGame(updatedGame);
+        const updatedGame: Game = { ...game, players: updatedPlayers };
+        await updateGame(gameId, { players: updatedPlayers });
+        setGame(updatedGame);
     }
   };
+
 
   if (authLoading || isLoading) {
     return (
