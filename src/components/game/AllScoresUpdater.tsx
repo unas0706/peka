@@ -12,6 +12,16 @@ import { preventDataInconsistenciesAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Plus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 export type ScoreUpdateData = {
     playerName: string;
@@ -36,6 +46,7 @@ const formSchema = z.object({
 
 export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }: AllScoresUpdaterProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingUpdates, setPendingUpdates] = useState<ScoreUpdateData[] | null>(null);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -60,16 +71,22 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
         });
         return;
     }
+    setPendingUpdates(updates);
+  }
+
+  const handleConfirmUpdate = async () => {
+    if (!pendingUpdates) return;
     
     setIsLoading(true);
+    setPendingUpdates(null);
     
     try {
       let finalUpdates: ScoreUpdateData[] = [];
       
       if (isSpades) {
-        finalUpdates = updates;
+        finalUpdates = pendingUpdates;
       } else {
-        for (const update of updates) {
+        for (const update of pendingUpdates) {
           const player = players.find(p => p.name === update.playerName);
           if (!player) continue;
 
@@ -109,46 +126,71 @@ export function AllScoresUpdater({ players, maxPoints, onScoreUpdate, isSpades }
     }
   }
 
+
   return (
-    <Card className="mt-8">
-      <CardHeader>
-        <CardTitle className="font-headline text-2xl">Update Scores</CardTitle>
-        <CardDescription>Add points for each player and update all at once.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {fields.map((field, index) => {
-                 const player = players[index];
-                 return (
-                    <div key={field.id} className="p-4 border rounded-lg">
-                        <FormField
-                            control={form.control}
-                            name={`scores.${index}.points`}
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel className='font-semibold'>{player.name}</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="Points to add" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
-                )
-              })}
-            </div>
-            <div className="flex justify-end">
-                <Button type="submit" disabled={isLoading} size="lg">
-                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4"/>}
-                    Update All Scores
-                </Button>
-            </div>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+    <>
+      <Card className="mt-8">
+        <CardHeader>
+          <CardTitle className="font-headline text-2xl">Update Scores</CardTitle>
+          <CardDescription>Add points for each player and update all at once.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {fields.map((field, index) => {
+                  const player = players[index];
+                  return (
+                      <div key={field.id} className="p-4 border rounded-lg">
+                          <FormField
+                              control={form.control}
+                              name={`scores.${index}.points`}
+                              render={({ field }) => (
+                                  <FormItem>
+                                  <FormLabel className='font-semibold'>{player.name}</FormLabel>
+                                  <FormControl>
+                                      <Input type="number" placeholder="Points to add" {...field} />
+                                  </FormControl>
+                                  <FormMessage />
+                                  </FormItem>
+                              )}
+                          />
+                      </div>
+                  )
+                })}
+              </div>
+              <div className="flex justify-end">
+                  <Button type="submit" disabled={isLoading} size="lg">
+                      {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4"/>}
+                      Update All Scores
+                  </Button>
+              </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={!!pendingUpdates} onOpenChange={() => setPendingUpdates(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Score Updates</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to add the following points?
+              <ul className="mt-2 list-disc list-inside">
+                {pendingUpdates?.map(u => (
+                  <li key={u.playerName}><strong>{u.playerName}:</strong> {u.points} points</li>
+                ))}
+              </ul>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmUpdate}>
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
