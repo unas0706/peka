@@ -36,7 +36,7 @@ export async function findUser(username: string): Promise<User | null> {
   // Use a case-insensitive query and ensure projection excludes the _id
   const user = await users.findOne(
     { username: { $regex: new RegExp(`^${username}$`, 'i') } },
-    { projection: { _id: 0 } }
+    { projection: { _id: 0, passwordHash: 1, username: 1 } }
   );
   return user as User | null;
 }
